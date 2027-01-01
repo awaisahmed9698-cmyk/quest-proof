@@ -43,6 +43,9 @@ export interface QuestProofContext {
   questionnairePath?: string;
   sarifPaths: string[];
   cisoPath?: string;
+  brandName?: string;
+  brandLogo?: string;
+  certificate: boolean;
   format: "csv" | "markdown" | "json";
   outPath?: string;
   demo: boolean;
@@ -51,6 +54,7 @@ export interface QuestProofContext {
   proofEvidence: ProofEvidence[];
   filled: FilledQuestion[];
   output: string;
+  trustPacketOutput: string;
   manifestHash: string;
   wipeReceipt: string;
   sensitiveBuffers: Uint8Array[];
@@ -63,6 +67,9 @@ export function createContext(overrides: Partial<QuestProofContext>): QuestProof
     ...(overrides.questionnairePath ? { questionnairePath: overrides.questionnairePath } : {}),
     sarifPaths: overrides.sarifPaths ?? [],
     ...(overrides.cisoPath ? { cisoPath: overrides.cisoPath } : {}),
+    ...(overrides.brandName ? { brandName: overrides.brandName } : {}),
+    ...(overrides.brandLogo ? { brandLogo: overrides.brandLogo } : {}),
+    certificate: overrides.certificate ?? false,
     format: overrides.format ?? "json",
     ...(overrides.outPath ? { outPath: overrides.outPath } : {}),
     demo: overrides.demo ?? false,
@@ -71,6 +78,7 @@ export function createContext(overrides: Partial<QuestProofContext>): QuestProof
     proofEvidence: overrides.proofEvidence ?? [],
     filled: overrides.filled ?? [],
     output: overrides.output ?? "",
+    trustPacketOutput: overrides.trustPacketOutput ?? "",
     manifestHash: overrides.manifestHash ?? "",
     wipeReceipt: overrides.wipeReceipt ?? "",
     sensitiveBuffers: overrides.sensitiveBuffers ?? [],

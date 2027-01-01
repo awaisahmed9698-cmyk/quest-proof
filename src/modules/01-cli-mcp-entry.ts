@@ -26,6 +26,7 @@ function argsMap(argv:string[]):Map<string,string|boolean>{
 }
 function stringArg(map:Map<string,string|boolean>,key:string):string|undefined{const v=map.get(key);return typeof v==="string"?v:undefined;}
 function formatArg(v:string|undefined):"csv"|"markdown"|"json"{return v==="csv"||v==="markdown"||v==="json"?v:"json";}
+function booleanArg(map:Map<string,string|boolean>,key:string):boolean{return map.get(key)===true;}
 
 async function runFill(argv:string[]):Promise<void>{
   const map=argsMap(argv);
@@ -33,6 +34,8 @@ async function runFill(argv:string[]):Promise<void>{
   const questionnaire=stringArg(map,"questionnaire");
   const ciso=stringArg(map,"ciso");
   const out=stringArg(map,"out");
+  const brandName=stringArg(map,"brand-name");
+  const brandLogo=stringArg(map,"brand-logo");
   const context=createContext({
     repoPath:repo,
     ...(questionnaire ? { questionnairePath: questionnaire } : {}),
@@ -40,7 +43,10 @@ async function runFill(argv:string[]):Promise<void>{
     ...(ciso ? { cisoPath: ciso } : {}),
     format:formatArg(stringArg(map,"format")),
     ...(out ? { outPath: out } : {}),
-    demo:map.get("demo")===true
+    ...(brandName ? { brandName } : {}),
+    ...(brandLogo ? { brandLogo } : {}),
+    demo:map.get("demo")===true,
+    certificate:booleanArg(map,"certificate")
   });
   await parseQuestionnaire(context);
   await collectRepoEvidence(context);
@@ -56,7 +62,7 @@ async function handleRpc(req:JsonRpcRequest):Promise<JsonRpcResponse>{
   const id=req.id??null;
   if(req.jsonrpc!=="2.0")return {jsonrpc:"2.0",id,error:{code:-32600,message:"Invalid Request"}};
   if(req.method==="initialize")return {jsonrpc:"2.0",id,result:{protocolVersion:"2024-11-05",capabilities:{tools:{}},serverInfo:{name:"quest-proof",version:"0.1.0"}}};
-  if(req.method==="tools/list")return {jsonrpc:"2.0",id,result:{tools:[{name:"quest_proof_fill",description:"Deterministic local questionnaire fill",inputSchema:{type:"object",properties:{repo:{type:"string"},questionnaire:{type:"string"},sarif:{type:"array",items:{type:"string"}},ciso:{type:"string"},format:{type:"string",enum:["csv","markdown","json"]},demo:{type:"boolean"}},required:["repo"]}}]}};
+  if(req.method==="tools/list")return {jsonrpc:"2.0",id,result:{tools:[{name:"quest_proof_fill",description:"Deterministic local questionnaire fill",inputSchema:{type:"object",properties:{repo:{type:"string"},questionnaire:{type:"string"},sarif:{type:"array",items:{type:"string"}},ciso:{type:"string"},format:{type:"string",enum:["csv","markdown","json"]},demo:{type:"boolean"},brandName:{type:"string"},brandLogo:{type:"string"},certificate:{type:"boolean"}},required:["repo"]}}]}};
   if(req.method==="tools/call"){
     const params=typeof req.params==="object"&&req.params!==null?req.params as Record<string,unknown>:{};
     const name=params.name;
@@ -66,7 +72,9 @@ async function handleRpc(req:JsonRpcRequest):Promise<JsonRpcResponse>{
     const sarif=Array.isArray(args.sarif)?args.sarif.filter((x):x is string=>typeof x==="string"):[];
     const questionnaire=typeof args.questionnaire==="string"?args.questionnaire:undefined;
     const ciso=typeof args.ciso==="string"?args.ciso:undefined;
-    const context=createContext({repoPath:repo,...(questionnaire?{questionnairePath:questionnaire}:{}),sarifPaths:sarif,...(ciso?{cisoPath:ciso}:{}),format:formatArg(typeof args.format==="string"?args.format:undefined),demo:args.demo===true});
+    const brandName=typeof args.brandName==="string"?args.brandName:undefined;
+    const brandLogo=typeof args.brandLogo==="string"?args.brandLogo:undefined;
+    const context=createContext({repoPath:repo,...(questionnaire?{questionnairePath:questionnaire}:{}),sarifPaths:sarif,...(ciso?{cisoPath:ciso}:{}),format:formatArg(typeof args.format==="string"?args.format:undefined),demo:args.demo===true,...(brandName?{brandName}:{}),...(brandLogo?{brandLogo}:{}),certificate:args.certificate===true});
     await parseQuestionnaire(context);await collectRepoEvidence(context);await ingestSarifCiso(context);await matchEvidence(context);await bridgeGaps(context);await exportTrustPacket(context);
     const result={content:[{type:"text",text:context.output}],isError:false};
     await wipeZeroRetention(context,false);

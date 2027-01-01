@@ -3,8 +3,8 @@ import { unlink, writeFile } from "node:fs/promises";
 import type { QuestProofContext } from "../shared-context.js";
 
 export async function wipeZeroRetention(context: QuestProofContext, printReceipt=true): Promise<void> {
-  const payload=Buffer.from(context.output,"utf8");
-  const hash=createHash("sha256").update(payload).digest("hex");
+  const payload=Buffer.from(context.trustPacketOutput||context.output,"utf8");
+  const hash=context.wipeReceipt.startsWith("SHA256:")?context.wipeReceipt.slice(7):createHash("sha256").update(payload).digest("hex");
   for(const buffer of context.sensitiveBuffers)buffer.fill(0);
   for(const file of context.tempFiles){
     try{

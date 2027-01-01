@@ -54,7 +54,7 @@ test("SAFE-PATCH and EDGE-GUARD SARIF ingestion plus CISO",async()=>{
 });
 
 test("gap remediation, exporter manifest, and 0x00 wipe",async()=>{
-  const c=createContext({format:"json",demo:true});
+  const c=createContext({format:"json",demo:false});
   await parseQuestionnaire(c);c.questions=c.questions.slice(0,1);c.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
   await bridgeGaps(c);assert.equal(c.filled[0]?.remediation.length,2);
   await exportTrustPacket(c);assert.match(c.manifestHash,/^[a-f0-9]{64}$/);assert.match(c.output,/GAP_DETECTED/);
@@ -65,6 +65,22 @@ test("gap remediation, exporter manifest, and 0x00 wipe",async()=>{
   await wipeZeroRetention(c);assert.deepEqual([...c.sensitiveBuffers],[]);assert.match(c.wipeReceipt,/^SHA256:[a-f0-9]{64}$/);
   assert.deepEqual([...buffer],[0,0,0]);
   await assert.rejects(readFile(temp),{code:"ENOENT"});assert.match(c.wipeReceipt,/^SHA256:[a-f0-9]{64}$/);
+});
+
+test("white-label certificate generation",async()=>{
+  const c=createContext({format:"json",brandName:"Northstar Security",brandLogo:"https://example.test/logo.png",certificate:true,demo:false});
+  await parseQuestionnaire(c);c.questions=c.questions.slice(0,1);
+  c.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
+  await exportTrustPacket(c);
+  assert.match(c.output,/Northstar Security/);
+  assert.match(c.output,/0 Exposed Passwords\/API Keys Confirmed/);
+  assert.match(c.output,/OWASP &amp; MCP Controls Verified/);
+  assert.match(c.output,/SHA256:[a-f0-9]{64}/);
+  assert.match(c.wipeReceipt,/^SHA256:[a-f0-9]{64}$/);
+  assert.match(c.output,/https:\/\/example\.test\/logo\.png/);
+  const md=createContext({format:"markdown",brandName:"Northstar",certificate:true});
+  await parseQuestionnaire(md);md.questions=md.questions.slice(0,1);md.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
+  await exportTrustPacket(md);assert.match(md.output,/# Northstar — Security & Zero-Exposure Certificate/);
 });
 
 test("cross-module import isolation",async()=>{

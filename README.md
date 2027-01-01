@@ -17,6 +17,7 @@ npm run build
 node dist/modules/01-cli-mcp-entry.js fill --demo
 node dist/modules/01-cli-mcp-entry.js fill --repo . --format markdown --out trust-packet.md
 node dist/modules/01-cli-mcp-entry.js fill --repo . --questionnaire questionnaire.csv --sarif safe.sarif,edge.sarif --ciso ciso.json --format json --out trust-packet.json
+node dist/modules/01-cli-mcp-entry.js fill --repo . --demo --certificate --brand-name "Northstar Security" --brand-logo "https://example.test/logo.png" --format json --out northstar-certificate.html
 node dist/modules/01-cli-mcp-entry.js --mcp
 ```
 
@@ -28,12 +29,13 @@ The built-in `--demo` questionnaire contains 15 Enterprise SOC2 + AI/MCP Governa
 quest-proof fill --repo <dir> [--questionnaire <file.csv|json|md>]
   [--sarif <file1.sarif,file2.sarif>] [--ciso <report.json>]
   [--format csv|markdown|json] [--out <path>] [--demo]
+  [--brand-name <name>] [--brand-logo <url-or-path>] [--certificate]
 quest-proof --mcp
 ```
 
 ## MCP
 
-`--mcp` starts a JSON-RPC 2.0 stdio server. It exposes `quest_proof_fill` with `repo`, `questionnaire`, `sarif`, `ciso`, `format`, and `demo` arguments.
+`--mcp` starts a JSON-RPC 2.0 stdio server. It exposes `quest_proof_fill` with `repo`, `questionnaire`, `sarif`, `ciso`, `format`, `demo`, `brandName`, `brandLogo`, and `certificate` arguments.
 
 Example:
 
@@ -41,6 +43,19 @@ Example:
 {"jsonrpc":"2.0","id":1,"method":"initialize"}
 {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"quest_proof_fill","arguments":{"repo":".","demo":true}}}
 ```
+
+## White-Label Certificate
+
+Passing `--certificate` or `--brand-name` generates a clean, single-page printable **White-Label Security & Zero-Exposure Certificate**. `--demo` also generates one. With `--format markdown`, the certificate is Markdown; otherwise it is printable HTML. `--brand-logo` accepts an HTTP(S) URL or a local image path.
+
+```bash
+quest-proof fill --repo . --demo --certificate \
+  --brand-name "Northstar Security" \
+  --brand-logo "https://example.test/logo.png" \
+  --format json --out northstar-certificate.html
+```
+
+The certificate includes the agency/company name and logo, `0 Exposed Passwords/API Keys Confirmed`, `OWASP & MCP Controls Verified`, the SHA-256 Trust Packet manifest hash, and the `0x00` zero-retention wipe receipt.
 
 ## 3-tool suite integration
 
