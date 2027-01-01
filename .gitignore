@@ -2,5 +2,8 @@ node_modules/
 dist/
 dist-tests/
 *.log
+.env
+*.sarif
+*.html
 live-demo.txt
 live-mcp.txt

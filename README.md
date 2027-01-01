@@ -90,6 +90,23 @@ The requested proof label is 2027-01-01. Actual live verification was run on the
 - `npm run build`
 - `npm test`
 
+## Verified E2E proof (2027-01-01)
+
+The live E2E verification was completed on 2027-01-01 at 01:20-08:00.
+
+- Clean pre-flight: `npm run typecheck`, `npm run build`, and `npm test` all passed; 8/8 tests passed.
+- Vulnerable/incomplete repo: 5 vendor questions all returned `GAP_DETECTED`; `Yes` count was 0.
+- Module 06 emitted both exact remediation commands:
+  - `npx safe-patch@0.3.1 scan .`
+  - `npx --yes @awaisahmed9698/edge-guard@0.1.4 scan <url> --format sarif --out edge-guard.sarif`
+- Remediated repo: 5/5 questions returned `Yes` with real repo `filePath:lineNumber` and SARIF citations.
+- Exact source citations verified: `src/server.js:10` parameterized SQL, `src/server.js:4` `process.env`, `src/server.js:6` MCP-002 SHA-256 lock, `src/server.js:7` 0x00, and `docker-sandbox.js:1` `--network=none --read-only`.
+- SAFE-PATCH and EDGE-GUARD synthetic SARIF v2.1.0 files showed 0 remaining findings.
+- White-label certificate verified: `Northstar Security`, HTTPS logo URL, `0 Exposed Passwords/API Keys Confirmed`, `OWASP & MCP Controls Verified`, SHA-256 manifest hash, and `0x00` zero-retention wipe receipt.
+- MCP mode verified with JSON-RPC initialize ID 101 and `quest_proof_fill` tool-call ID 102; the tool returned a valid HTML certificate.
+- Temporary `$env:TEMP\qp-e2e-audit` directory was permanently deleted; no audit path or synthetic secret remained.
+- A genuine E2E bug was found and fixed: the repo collector newline regex was double-escaped, causing whole files to be cited as line 1. It now splits CRLF/LF correctly and exact line citations are verified.
+
 ## Licensing
 
 Business Source License 1.1. Free for personal, internal enterprise, and development use. Commercial SaaS, hosted service, resale, or redistribution for commercial gain requires written license.

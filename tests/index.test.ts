@@ -33,9 +33,9 @@ test("CSV RFC-4180 quoted fields and JSON/Markdown parsing",async()=>{
 
 test("repo evidence exact citations and no-hallucination gate",async()=>{
   const dir=await mkdtemp(path.join(tmpdir(),"qp-"));
-  await writeFile(path.join(dir,"evidence.ts"),"process.env.SECRET\\nprepare('SELECT ?')\\nexecFile('x',{shell:false})\\n");
+  await writeFile(path.join(dir,"evidence.ts"),"const untouched = true;\nprocess.env.SECRET\nprepare('SELECT ?')\nexecFile('x',{shell:false})\n");
   const c=createContext({repoPath:dir,demo:true});await parseQuestionnaire(c);await collectRepoEvidence(c);
-  assert.ok(c.repoEvidence.some(e=>e.citation==="evidence.ts:1"));
+  assert.ok(c.repoEvidence.some(e=>e.citation==="evidence.ts:2"));
   c.questions=[{id:"X",category:"Test",question:"Test?",keywords:["process.env"],requiredRuleIds:["NOPE"]}];
   await matchEvidence(c);assert.equal(c.filled[0]?.answer,"Yes");
   c.questions=[{id:"Y",category:"Test",question:"Missing?",keywords:["absent"],requiredRuleIds:["NOPE"]}];

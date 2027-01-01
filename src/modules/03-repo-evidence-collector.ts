@@ -29,7 +29,7 @@ async function walk(dir:string,root:string,out:RepoEvidence[]):Promise<void>{
     if(entry.isDirectory()) await walk(full,root,out);
     else if(entry.isFile() && entry.name.match(/\.(?:ts|tsx|js|jsx|json|yaml|yml|md|dockerfile)$/i)){
       const text=await readFile(full,"utf8");
-      const lines=text.split(/\\r?\\n/);
+      const lines=text.split(/\r?\n/);
       for(let i=0;i<lines.length;i++){
         const line=lines[i]??"";
         for(const [pattern,type] of PATTERNS){
