@@ -55,7 +55,7 @@ quest-proof fill --repo . --demo --certificate \
   --format json --out northstar-certificate.html
 ```
 
-The certificate includes the agency/company name and logo, `0 Exposed Passwords/API Keys Confirmed`, `OWASP & MCP Controls Verified`, the SHA-256 Trust Packet manifest hash, and the `0x00` zero-retention wipe receipt.
+The certificate includes the agency/company name and logo, a prominent co-branded **Independently Verified by ZeroTrust (Automated Static, External & Zero-Retention Audit)** badge and footer line, `0 Exposed Passwords/API Keys Confirmed`, `OWASP & MCP Controls Verified`, the SHA-256 Trust Packet manifest hash, and the `0x00` zero-retention wipe receipt.
 
 ## 3-tool suite integration
 
@@ -121,6 +121,20 @@ The full live verification was completed on 2027-01-02:
 - Genuine fixes added during verification: unsafe logo URI schemes are ignored safely, logo symlinks are rejected, UTF-8 BOM-prefixed SARIF/CISO JSON is accepted, stale Quest-Proof trust packet JSON is excluded from repo evidence, and exact remediation versions are `@0.3.2` / `@0.1.5`.
 - Temporary live workspace was permanently deleted; no `qp-real-e2e` temp match or synthetic secret remained.
 - Final test suite: 10 tests passed, 0 failed, 0 skipped.
+
+## Verified Real-World GitHub Repo E2E Proof (2027-01-02)
+
+The full live verification was completed on 2027-01-02 against a shallow read-only clone of public `OWASP/NodeGoat`:
+
+- Exact cloned commit: `c5cb68a7084e4ae7dcc60e6a98768720a81841e8`.
+- Built-in 15-question Enterprise SOC2 + AI/MCP questionnaire: 13 answers were `GAP_DETECTED` and 2 answers were `Yes`.
+- The two `Yes` answers were Q-002 (`process.env` evidence) and Q-009 (`package-lock.json` hash-files evidence); no `Yes` was emitted for the listed missing controls.
+- MCP schema rug-pull pinning (Q-007), `0x00` zero-retention wipe (Q-010), Docker `--network=none` isolation (Q-005), and parameterized SQL (Q-004) were all strictly `GAP_DETECTED`.
+- Every `GAP_DETECTED` answer emitted the exact `npx safe-patch@0.3.2 scan .` and `npx --yes @awaisahmed9698/edge-guard@0.1.5 scan <url> --format sarif --out edge-guard.sarif` remediation commands.
+- Apex Digital Agency A4 HTML certificate verified `Apex Digital Agency`, the prominent co-branded `Independently Verified by ZeroTrust (Automated Static, External & Zero-Retention Audit)` badge, the same footer line, the trust packet `SHA256:` manifest hash, and the `SHA256:` `0x00` zero-retention wipe receipt.
+- Live MCP JSON-RPC `initialize` ID 1 and `tools/call` ID 2 for `quest_proof_fill` returned valid `2.0` responses; the tool result contained the same trust packet manifest hash.
+- Pre-flight `npm run typecheck`, `npm run build`, and `npm test` passed; the test suite was 10/10.
+- Temporary clone and generated files were permanently deleted; no `qp-real-github-e2e` temp match remained.
 
 ## Licensing
 

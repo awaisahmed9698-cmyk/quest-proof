@@ -84,9 +84,10 @@ test("white-label certificate generation",async()=>{
   assert.match(c.output,/SHA256:[a-f0-9]{64}/);
   assert.match(c.wipeReceipt,/^SHA256:[a-f0-9]{64}$/);
   assert.match(c.output,/https:\/\/example\.test\/logo\.png/);
+  assert.match(c.output,/Independently Verified by ZeroTrust/);
   const md=createContext({format:"markdown",brandName:"Northstar",certificate:true});
   await parseQuestionnaire(md);md.questions=md.questions.slice(0,1);md.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
-  await exportTrustPacket(md);assert.match(md.output,/# Northstar — Security & Zero-Exposure Certificate/);
+  await exportTrustPacket(md);assert.match(md.output,/# Northstar — Security & Zero-Exposure Certificate/);assert.match(md.output,/Independently Verified by ZeroTrust/);
 });
 
 test("adversarial branding is escaped and unsafe logo URI is ignored",async()=>{
