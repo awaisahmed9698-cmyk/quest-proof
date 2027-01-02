@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -45,6 +45,25 @@ test("repo evidence exact citations and no-hallucination gate",async()=>{
   await rm(dir,{recursive:true,force:true});
 });
 
+test("Git HEAD commit extraction and non-git fallback",async()=>{
+  const dir=await mkdtemp(path.join(tmpdir(),"qp-git-"));
+  const gitDir=path.join(dir,".git");
+  await mkdir(path.join(gitDir,"refs","heads"),{recursive:true});
+  const sha="a".repeat(40);
+  await writeFile(path.join(gitDir,"HEAD"),"ref: refs/heads/main\n");
+  await writeFile(path.join(gitDir,"refs","heads","main"),`${sha}\n`);
+  const git=createContext({repoPath:dir});await collectRepoEvidence(git);assert.equal(git.repoCommitSha,sha);
+  const packedDir=await mkdtemp(path.join(tmpdir(),"qp-packed-"));
+  const packedGit=path.join(packedDir,".git");
+  await mkdir(packedGit,{recursive:true});
+  await writeFile(path.join(packedGit,"HEAD"),"ref: refs/heads/main\n");
+  await writeFile(path.join(packedGit,"packed-refs"),`# pack-refs with: peeled fully-peeled sorted\n${sha} refs/heads/main\n`);
+  const packed=createContext({repoPath:packedDir});await collectRepoEvidence(packed);assert.equal(packed.repoCommitSha,sha);
+  const nonGit=await mkdtemp(path.join(tmpdir(),"qp-nongit-"));
+  const fallback=createContext({repoPath:nonGit});await collectRepoEvidence(fallback);assert.equal(fallback.repoCommitSha,"non-git-snapshot");
+  await rm(dir,{recursive:true,force:true});await rm(packedDir,{recursive:true,force:true});await rm(nonGit,{recursive:true,force:true});
+});
+
 test("SAFE-PATCH and EDGE-GUARD SARIF ingestion plus CISO",async()=>{
   const dir=await mkdtemp(path.join(tmpdir(),"qp-"));
   const safe=path.join(dir,"safe.sarif");await writeFile(safe,"\uFEFF"+JSON.stringify({version:"2.1.0",runs:[{tool:{driver:{name:"SAFE-PATCH",rules:[{id:"OWASP-A03"}]}},results:[]}]}));
@@ -64,6 +83,7 @@ test("gap remediation, exporter manifest, and 0x00 wipe",async()=>{
     "npx --yes @awaisahmed9698/edge-guard@0.1.5 scan <url> --format sarif --out edge-guard.sarif"
   ]);
   await exportTrustPacket(c);assert.match(c.manifestHash,/^[a-f0-9]{64}$/);assert.match(c.output,/GAP_DETECTED/);
+  assert.match(c.trustPacketOutput,/\"repoCommitSha\": \"non-git-snapshot\"/);
   const buffer=new Uint8Array([1,2,3]);
   const temp=path.join(tmpdir(),`qp-wipe-${Date.now()}.tmp`);
   await writeFile(temp,"secret");
@@ -74,7 +94,7 @@ test("gap remediation, exporter manifest, and 0x00 wipe",async()=>{
 });
 
 test("white-label certificate generation",async()=>{
-  const c=createContext({format:"json",brandName:"Northstar Security",brandLogo:"https://example.test/logo.png",certificate:true,demo:false});
+  const c=createContext({format:"json",brandName:"Northstar Security",brandLogo:"https://example.test/logo.png",certificate:true,demo:false,repoCommitSha:"b".repeat(40)});
   await parseQuestionnaire(c);c.questions=c.questions.slice(0,1);
   c.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
   await exportTrustPacket(c);
@@ -85,9 +105,10 @@ test("white-label certificate generation",async()=>{
   assert.match(c.wipeReceipt,/^SHA256:[a-f0-9]{64}$/);
   assert.match(c.output,/https:\/\/example\.test\/logo\.png/);
   assert.match(c.output,/Independently Verified by ZeroTrust/);
-  const md=createContext({format:"markdown",brandName:"Northstar",certificate:true});
+  assert.match(c.output,/Verified Commit SHA: b{40}/);
+  const md=createContext({format:"markdown",brandName:"Northstar",certificate:true,repoCommitSha:"c".repeat(40)});
   await parseQuestionnaire(md);md.questions=md.questions.slice(0,1);md.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
-  await exportTrustPacket(md);assert.match(md.output,/# Northstar — Security & Zero-Exposure Certificate/);assert.match(md.output,/Independently Verified by ZeroTrust/);
+  await exportTrustPacket(md);assert.match(md.output,/# Northstar — Security & Zero-Exposure Certificate/);assert.match(md.output,/Independently Verified by ZeroTrust/);assert.match(md.output,/Verified Commit SHA: c{40}/);assert.match(md.trustPacketOutput,/Verified Commit SHA: c{40}/);
 });
 
 test("adversarial branding is escaped and unsafe logo URI is ignored",async()=>{

@@ -55,7 +55,9 @@ quest-proof fill --repo . --demo --certificate \
   --format json --out northstar-certificate.html
 ```
 
-The certificate includes the agency/company name and logo, a prominent co-branded **Independently Verified by ZeroTrust (Automated Static, External & Zero-Retention Audit)** badge and footer line, `0 Exposed Passwords/API Keys Confirmed`, `OWASP & MCP Controls Verified`, the SHA-256 Trust Packet manifest hash, and the `0x00` zero-retention wipe receipt.
+The certificate includes the agency/company name and logo, a prominent co-branded **Independently Verified by ZeroTrust (Automated Static, External & Zero-Retention Audit)** badge and footer line, `0 Exposed Passwords/API Keys Confirmed`, `OWASP & MCP Controls Verified`, the SHA-256 Trust Packet manifest hash, the exact scanned repository commit SHA, and the `0x00` zero-retention wipe receipt.
+
+Quest-Proof reads the scanned repository's `.git/HEAD` plus loose refs or `packed-refs` using pure Node.js filesystem APIs, with zero shell or `child_process` calls. The exact commit SHA is included in Trust Packet JSON/Markdown and rendered beside the manifest hash and wipe receipt on HTML/Markdown certificates. A non-Git target cleanly records `non-git-snapshot`.
 
 ## 3-tool suite integration
 
