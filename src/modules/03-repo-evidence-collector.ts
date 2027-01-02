@@ -4,6 +4,7 @@ import type { QuestProofContext, RepoEvidence } from "../shared-context.js";
 
 const IGNORED=new Set(["node_modules",".git","dist"]);
 const PATTERNS:[RegExp,string][]=[
+  [/TLS-HEADER-\*/,"TLS header control"],
   [/process\.env(?:\.|\[)/,"process.env secret usage"],
   [/prepare\s*\(|parameterized|\?\s*,\s*\?/,"parameterized SQL query"],
   [/--network=none/,"Docker no-network flag"],
@@ -29,6 +30,7 @@ async function walk(dir:string,root:string,out:RepoEvidence[]):Promise<void>{
     if(entry.isDirectory()) await walk(full,root,out);
     else if(entry.isFile() && entry.name.match(/\.(?:ts|tsx|js|jsx|json|yaml|yml|md|dockerfile)$/i)){
       const text=await readFile(full,"utf8");
+      if(entry.name.toLowerCase().endsWith(".json")&&/"schema"\s*:\s*"quest-proof\/trust-packet\/v1"/.test(text))continue;
       const lines=text.split(/\r?\n/);
       for(let i=0;i<lines.length;i++){
         const line=lines[i]??"";

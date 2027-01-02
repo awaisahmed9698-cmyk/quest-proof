@@ -5,6 +5,10 @@ interface SarifRun { tool?:{driver?:{name?:unknown,rules?:unknown[]}}; results?:
 interface SarifDocument { version?:unknown; runs?:unknown[] }
 interface SarifResult { ruleId?:unknown; level?:unknown; properties?:unknown }
 
+function parseJson(text:string):unknown{
+  return JSON.parse(text.replace(/^\uFEFF/,""));
+}
+
 function ruleIdFrom(value:unknown):string{
   if(typeof value==="object"&&value!==null){
     const o=value as Record<string,unknown>;
@@ -16,7 +20,7 @@ function ruleIdFrom(value:unknown):string{
 }
 
 function ingestSarif(text:string,file:string):ProofEvidence[]{
-  const parsed:unknown=JSON.parse(text);
+  const parsed=parseJson(text);
   if(typeof parsed!== "object"||parsed===null)throw new Error("SARIF root is not an object");
   const doc=parsed as SarifDocument;
   if(doc.version!=="2.1.0"||!Array.isArray(doc.runs))throw new Error("Expected SARIF v2.1.0 runs");
@@ -51,7 +55,7 @@ function ingestSarif(text:string,file:string):ProofEvidence[]{
 }
 
 function ingestCiso(text:string,file:string):ProofEvidence[]{
-  const parsed:unknown=JSON.parse(text);
+  const parsed=parseJson(text);
   if(typeof parsed!== "object"||parsed===null)throw new Error("CISO report root is not an object");
   const o=parsed as Record<string,unknown>;
   const module=typeof o.module==="string"?o.module:"SAFE-PATCH";

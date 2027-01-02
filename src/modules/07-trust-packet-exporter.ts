@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { lstat, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { QuestProofContext } from "../shared-context.js";
 
@@ -26,6 +26,15 @@ function escapeHtml(value:string):string{
 async function logoSource(logo:string|undefined):Promise<string>{
   if(!logo)return "";
   if(/^https?:\/\/|^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(logo))return logo;
+  const windowsAbsolute=/^[A-Za-z]:[\\/]/.test(logo);
+  const scheme=/^[A-Za-z][A-Za-z0-9+.-]*:/;
+  if(scheme.test(logo)&&!windowsAbsolute){
+    console.error(`Warning: unsafe brand-logo URI scheme ignored: ${logo.slice(0,32)}`);
+    return "";
+  }
+  const stat=await lstat(logo);
+  if(stat.isSymbolicLink()||!stat.isFile())throw new Error("brand-logo must be a regular non-symlink file");
+  if(stat.size>5*1024*1024)throw new Error("brand-logo exceeds 5 MiB limit");
   const bytes=await readFile(logo);
   const ext=path.extname(logo).toLowerCase();
   const mime=ext=== ".svg"?"svg+xml":ext=== ".jpg"||ext=== ".jpeg"?"jpeg":ext=== ".gif"?"gif":ext=== ".webp"?"webp":"png";

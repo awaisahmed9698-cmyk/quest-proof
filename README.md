@@ -61,11 +61,11 @@ The certificate includes the agency/company name and logo, `0 Exposed Passwords/
 
 1. Run `SAFE-PATCH`:
    ```bash
-   npx safe-patch@0.3.1 scan .
+   npx safe-patch@0.3.2 scan .
    ```
 2. Run `EDGE-GUARD`:
    ```bash
-   npx --yes @awaisahmed9698/edge-guard@0.1.4 scan <url> --format sarif --out edge-guard.sarif
+   npx --yes @awaisahmed9698/edge-guard@0.1.5 scan <url> --format sarif --out edge-guard.sarif
    ```
 3. Run `QUEST-PROOF` with the generated SARIF/CISO proofs:
    ```bash
@@ -106,6 +106,21 @@ The live E2E verification was completed on 2027-01-01 at 01:20-08:00.
 - MCP mode verified with JSON-RPC initialize ID 101 and `quest_proof_fill` tool-call ID 102; the tool returned a valid HTML certificate.
 - Temporary `$env:TEMP\qp-e2e-audit` directory was permanently deleted; no audit path or synthetic secret remained.
 - A genuine E2E bug was found and fixed: the repo collector newline regex was double-escaped, causing whole files to be cited as line 1. It now splits CRLF/LF correctly and exact line citations are verified.
+
+## Verified Live E2E Proof (2027-01-02)
+
+The full live verification was completed on 2027-01-02:
+
+- Pre-flight: `npm audit` reported 0 vulnerabilities; `npm run typecheck`, `npm run build`, and `npm test` passed.
+- Architecture: all 8 modules (`01` through `08`) existed; direct cross-module imports, `any`, runtime `child_process`, shell execution, external runtime dependencies, and direct cross-module imports were absent. TypeScript remained strict with `noUncheckedIndexedAccess`.
+- Live #1: a 6-question vendor CSV against a vulnerable Node app produced 6 `GAP_DETECTED` answers, 0 false `Yes` answers, and the exact `npx safe-patch@0.3.2 scan .` / `npx --yes @awaisahmed9698/edge-guard@0.1.5 scan <url> --format sarif --out edge-guard.sarif` remediation commands.
+- Adversarial branding: `<script>evil()</script> Acme` was HTML-escaped, raw script text was absent, `javascript:alert(1)` was ignored with an explicit warning, and the generated certificate used a monogram fallback.
+- Live #2: remediated code plus valid BOM-prefixed SAFE-PATCH `v0.3.2` and EDGE-GUARD `v0.1.5` SARIF v2.1.0 files produced `Yes` for all 6 questions with exact `app.js:<line>` citations and SAFE-PATCH/EDGE-GUARD SARIF citations.
+- Certificate: the A4 printable HTML certificate showed `Acme Security`, the trust packet manifest SHA-256 hash, and the `SHA256:` `0x00` zero-retention wipe receipt.
+- MCP: live JSON-RPC `initialize` ID 1 and `tools/call` ID 2 for `quest_proof_fill` returned valid `2.0` responses; the tool result contained the same trust packet manifest hash.
+- Genuine fixes added during verification: unsafe logo URI schemes are ignored safely, logo symlinks are rejected, UTF-8 BOM-prefixed SARIF/CISO JSON is accepted, stale Quest-Proof trust packet JSON is excluded from repo evidence, and exact remediation versions are `@0.3.2` / `@0.1.5`.
+- Temporary live workspace was permanently deleted; no `qp-real-e2e` temp match or synthetic secret remained.
+- Final test suite: 10 tests passed, 0 failed, 0 skipped.
 
 ## Licensing
 

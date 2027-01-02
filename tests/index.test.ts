@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -34,8 +34,10 @@ test("CSV RFC-4180 quoted fields and JSON/Markdown parsing",async()=>{
 test("repo evidence exact citations and no-hallucination gate",async()=>{
   const dir=await mkdtemp(path.join(tmpdir(),"qp-"));
   await writeFile(path.join(dir,"evidence.ts"),"const untouched = true;\nprocess.env.SECRET\nprepare('SELECT ?')\nexecFile('x',{shell:false})\n");
+  await writeFile(path.join(dir,"trust1.json"),'{"schema":"quest-proof/trust-packet/v1","questions":[{"explanation":"process.env missing evidence"}]}');
   const c=createContext({repoPath:dir,demo:true});await parseQuestionnaire(c);await collectRepoEvidence(c);
   assert.ok(c.repoEvidence.some(e=>e.citation==="evidence.ts:2"));
+  assert.ok(!c.repoEvidence.some(e=>e.citation.startsWith("trust1.json")));
   c.questions=[{id:"X",category:"Test",question:"Test?",keywords:["process.env"],requiredRuleIds:["NOPE"]}];
   await matchEvidence(c);assert.equal(c.filled[0]?.answer,"Yes");
   c.questions=[{id:"Y",category:"Test",question:"Missing?",keywords:["absent"],requiredRuleIds:["NOPE"]}];
@@ -45,7 +47,7 @@ test("repo evidence exact citations and no-hallucination gate",async()=>{
 
 test("SAFE-PATCH and EDGE-GUARD SARIF ingestion plus CISO",async()=>{
   const dir=await mkdtemp(path.join(tmpdir(),"qp-"));
-  const safe=path.join(dir,"safe.sarif");await writeFile(safe,JSON.stringify({version:"2.1.0",runs:[{tool:{driver:{name:"SAFE-PATCH",rules:[{id:"OWASP-A03"}]}},results:[]}]}));
+  const safe=path.join(dir,"safe.sarif");await writeFile(safe,"\uFEFF"+JSON.stringify({version:"2.1.0",runs:[{tool:{driver:{name:"SAFE-PATCH",rules:[{id:"OWASP-A03"}]}},results:[]}]}));
   const edge=path.join(dir,"edge.sarif");await writeFile(edge,JSON.stringify({version:"2.1.0",runs:[{tool:{driver:{name:"EDGE-GUARD",rules:[{id:"MCP-001"}]}},results:[]}]}));
   const ciso=path.join(dir,"ciso.json");await writeFile(ciso,JSON.stringify({module:"SAFE-PATCH",remainingFindings:0,ruleIds:["MCP-005"]}));
   const c=createContext({sarifPaths:[safe,edge],cisoPath:ciso});
@@ -57,6 +59,10 @@ test("gap remediation, exporter manifest, and 0x00 wipe",async()=>{
   const c=createContext({format:"json",demo:false});
   await parseQuestionnaire(c);c.questions=c.questions.slice(0,1);c.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
   await bridgeGaps(c);assert.equal(c.filled[0]?.remediation.length,2);
+  assert.deepEqual(c.filled[0]?.remediation,[
+    "npx safe-patch@0.3.2 scan .",
+    "npx --yes @awaisahmed9698/edge-guard@0.1.5 scan <url> --format sarif --out edge-guard.sarif"
+  ]);
   await exportTrustPacket(c);assert.match(c.manifestHash,/^[a-f0-9]{64}$/);assert.match(c.output,/GAP_DETECTED/);
   const buffer=new Uint8Array([1,2,3]);
   const temp=path.join(tmpdir(),`qp-wipe-${Date.now()}.tmp`);
@@ -81,6 +87,28 @@ test("white-label certificate generation",async()=>{
   const md=createContext({format:"markdown",brandName:"Northstar",certificate:true});
   await parseQuestionnaire(md);md.questions=md.questions.slice(0,1);md.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
   await exportTrustPacket(md);assert.match(md.output,/# Northstar — Security & Zero-Exposure Certificate/);
+});
+
+test("adversarial branding is escaped and unsafe logo URI is ignored",async()=>{
+  const c=createContext({format:"json",brandName:"<script>evil()</script> Acme",brandLogo:"javascript:alert(1)",certificate:true,demo:false});
+  await parseQuestionnaire(c);c.questions=c.questions.slice(0,1);
+  c.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
+  await exportTrustPacket(c);
+  assert.match(c.output,/&lt;script&gt;evil\(\)&lt;\/script&gt; Acme/);
+  assert.ok(!c.output.includes("<script>evil()</script>"));
+  assert.ok(!c.output.includes("javascript:alert(1)"));
+  assert.match(c.output,/class="monogram"/);
+});
+
+test("brand-logo symlink is rejected",async()=>{
+  const dir=await mkdtemp(path.join(tmpdir(),"qp-logo-"));
+  const link=path.join(dir,"logo.png");
+  await symlink(dir,link,"junction");
+  const c=createContext({format:"json",brandLogo:link,certificate:true,demo:false});
+  await parseQuestionnaire(c);c.questions=c.questions.slice(0,1);
+  c.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
+  await assert.rejects(exportTrustPacket(c),/regular non-symlink file/);
+  await rm(dir,{recursive:true,force:true});
 });
 
 test("cross-module import isolation",async()=>{
