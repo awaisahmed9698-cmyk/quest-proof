@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -42,6 +43,21 @@ test("repo evidence exact citations and no-hallucination gate",async()=>{
   await matchEvidence(c);assert.equal(c.filled[0]?.answer,"Yes");
   c.questions=[{id:"Y",category:"Test",question:"Missing?",keywords:["absent"],requiredRuleIds:["NOPE"]}];
   await matchEvidence(c);assert.equal(c.filled[0]?.answer,"GAP_DETECTED");
+  assert.match(c.scannedTreeSha256,/^[a-f0-9]{64}$/);
+  assert.ok(c.sensitiveBuffers.length>0);
+  const raw=c.sensitiveBuffers[0];
+  await wipeZeroRetention(c,false);
+  assert.ok(raw?.every(x=>x===0));
+  await rm(dir,{recursive:true,force:true});
+});
+
+test("documentation evidence cannot satisfy code controls",async()=>{
+  const dir=await mkdtemp(path.join(tmpdir(),"qp-docs-"));
+  await writeFile(path.join(dir,"security.md"),"process.env.SECRET");
+  const c=createContext({repoPath:dir,demo:true});await parseQuestionnaire(c);
+  c.questions=[{id:"DOC",category:"Test",question:"Secrets?",keywords:["process.env"],requiredRuleIds:["NOPE"]}];
+  await collectRepoEvidence(c);await matchEvidence(c);
+  assert.equal(c.filled[0]?.answer,"GAP_DETECTED");
   await rm(dir,{recursive:true,force:true});
 });
 
@@ -75,7 +91,7 @@ test("SAFE-PATCH and EDGE-GUARD SARIF ingestion plus CISO",async()=>{
 });
 
 test("gap remediation, exporter manifest, and 0x00 wipe",async()=>{
-  const c=createContext({format:"json",demo:false});
+  const c=createContext({format:"json",demo:false,repoCommitSha:"a".repeat(40),scannedTreeSha256:"b".repeat(64)});
   await parseQuestionnaire(c);c.questions=c.questions.slice(0,1);c.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
   await bridgeGaps(c);assert.equal(c.filled[0]?.remediation.length,2);
   assert.deepEqual(c.filled[0]?.remediation,[
@@ -83,7 +99,23 @@ test("gap remediation, exporter manifest, and 0x00 wipe",async()=>{
     "npx --yes @awaisahmed9698/edge-guard@0.1.5 scan <url> --format sarif --out edge-guard.sarif"
   ]);
   await exportTrustPacket(c);assert.match(c.manifestHash,/^[a-f0-9]{64}$/);assert.match(c.output,/GAP_DETECTED/);
-  assert.match(c.trustPacketOutput,/\"repoCommitSha\": \"non-git-snapshot\"/);
+  assert.match(c.trustPacketOutput,/\"repoCommitSha\": \"a{40}\"/);
+  assert.match(c.trustPacketOutput,/\"scannedTreeSha256\": \"b{64}\"/);
+  const parsed=JSON.parse(c.trustPacketOutput) as Record<string,unknown>;
+  const manifest=parsed.manifestHash;
+  delete parsed.manifestHash;
+  const canonicalize=(value:unknown):unknown=>{
+    if(Array.isArray(value))return value.map(canonicalize);
+    if(typeof value==="object"&&value!==null){
+      const out:Record<string,unknown>={};
+      for(const key of Object.keys(value).sort())out[key]=canonicalize((value as Record<string,unknown>)[key]);
+      return out;
+    }
+    return value;
+  };
+  const recomputed=createHash("sha256").update(JSON.stringify(canonicalize(parsed))).digest("hex");
+  assert.equal(manifest,`SHA256:${recomputed}`);
+  assert.notEqual(parsed.generatedAt,"2027-01-01T00:00:00.000Z");
   const buffer=new Uint8Array([1,2,3]);
   const temp=path.join(tmpdir(),`qp-wipe-${Date.now()}.tmp`);
   await writeFile(temp,"secret");
@@ -99,16 +131,29 @@ test("white-label certificate generation",async()=>{
   c.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
   await exportTrustPacket(c);
   assert.match(c.output,/Northstar Security/);
-  assert.match(c.output,/0 Exposed Passwords\/API Keys Confirmed/);
-  assert.match(c.output,/OWASP &amp; MCP Controls Verified/);
+  assert.match(c.output,/GAPS DETECTED — Action Required \(1 Unverified Controls\)/);
+  assert.ok(!c.output.includes("0 Exposed Passwords/API Keys Confirmed"));
+  assert.ok(!c.output.includes("OWASP &amp; MCP Controls Verified"));
   assert.match(c.output,/SHA256:[a-f0-9]{64}/);
   assert.match(c.wipeReceipt,/^SHA256:[a-f0-9]{64}$/);
   assert.match(c.output,/https:\/\/example\.test\/logo\.png/);
-  assert.match(c.output,/Independently Verified by ZeroTrust/);
-  assert.match(c.output,/Verified Commit SHA: b{40}/);
+  assert.match(c.output,/Verified via ZeroTrust Automated Audit/);
+  assert.match(c.output,/HEAD Commit SHA: b{40}/);
   const md=createContext({format:"markdown",brandName:"Northstar",certificate:true,repoCommitSha:"c".repeat(40)});
   await parseQuestionnaire(md);md.questions=md.questions.slice(0,1);md.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
-  await exportTrustPacket(md);assert.match(md.output,/# Northstar — Security & Zero-Exposure Certificate/);assert.match(md.output,/Independently Verified by ZeroTrust/);assert.match(md.output,/Verified Commit SHA: c{40}/);assert.match(md.trustPacketOutput,/Verified Commit SHA: c{40}/);
+  await exportTrustPacket(md);assert.match(md.output,/# Northstar — Security & Zero-Exposure Certificate/);assert.match(md.output,/Verified via ZeroTrust Automated Audit/);assert.match(md.output,/HEAD Commit SHA: c{40}/);assert.match(md.trustPacketOutput,/HEAD Commit SHA: c{40}/);
+});
+
+test("HTTP and invalid local logo URLs are rejected",async()=>{
+  const http=createContext({format:"json",brandLogo:"http://example.test/logo.png",certificate:true,demo:false});
+  http.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
+  await assert.rejects(exportTrustPacket(http),/HTTP URLs are insecure/);
+  const dir=await mkdtemp(path.join(tmpdir(),"qp-logo-bad-"));
+  const bad=path.join(dir,"bad.png");await writeFile(bad,"not-an-image");
+  const invalid=createContext({format:"json",brandLogo:bad,certificate:true,demo:false});
+  invalid.filled=[{id:"X",category:"X",question:"X?",answer:"GAP_DETECTED",explanation:"missing",citations:[],remediation:[]}];
+  await assert.rejects(exportTrustPacket(invalid),/valid PNG, JPEG, GIF, or WEBP/);
+  await rm(dir,{recursive:true,force:true});
 });
 
 test("adversarial branding is escaped and unsafe logo URI is ignored",async()=>{
@@ -151,4 +196,15 @@ test("--mcp JSON-RPC initialize and tool call",async()=>{
   assert.equal(JSON.parse(lines[0]??"{}").id,1);
   assert.equal(JSON.parse(lines[1]??"{}").id,2);
   assert.ok(JSON.parse(lines[1]??"{}").result?.content?.[0]?.text);
+});
+
+test("--mcp rejects local brandLogo paths",async()=>{
+  const child=spawn(process.execPath,[path.join("dist","modules","01-cli-mcp-entry.js"),"--mcp"],{stdio:["pipe","pipe","pipe"]});
+  const responses:string[]=[];
+  child.stdout.on("data",(d:Buffer)=>responses.push(d.toString()));
+  child.stdin.write(JSON.stringify({jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"quest_proof_fill",arguments:{repo:".",demo:true,brandLogo:"C:\\\\secret\\\\logo.png"}}})+"\n");
+  child.stdin.end();
+  await new Promise<void>(resolve=>child.on("close",()=>resolve()));
+  const response=JSON.parse(responses.join("").trim()) as {error?:{code?:number}};
+  assert.equal(response.error?.code,-32602);
 });

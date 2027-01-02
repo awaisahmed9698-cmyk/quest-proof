@@ -61,7 +61,7 @@ async function runFill(argv:string[]):Promise<void>{
 async function handleRpc(req:JsonRpcRequest):Promise<JsonRpcResponse>{
   const id=req.id??null;
   if(req.jsonrpc!=="2.0")return {jsonrpc:"2.0",id,error:{code:-32600,message:"Invalid Request"}};
-  if(req.method==="initialize")return {jsonrpc:"2.0",id,result:{protocolVersion:"2024-11-05",capabilities:{tools:{}},serverInfo:{name:"quest-proof",version:"0.1.0"}}};
+  if(req.method==="initialize")return {jsonrpc:"2.0",id,result:{protocolVersion:"2024-11-05",capabilities:{tools:{}},serverInfo:{name:"quest-proof",version:"0.1.4"}}};
   if(req.method==="tools/list")return {jsonrpc:"2.0",id,result:{tools:[{name:"quest_proof_fill",description:"Deterministic local questionnaire fill",inputSchema:{type:"object",properties:{repo:{type:"string"},questionnaire:{type:"string"},sarif:{type:"array",items:{type:"string"}},ciso:{type:"string"},format:{type:"string",enum:["csv","markdown","json"]},demo:{type:"boolean"},brandName:{type:"string"},brandLogo:{type:"string"},certificate:{type:"boolean"}},required:["repo"]}}]}};
   if(req.method==="tools/call"){
     const params=typeof req.params==="object"&&req.params!==null?req.params as Record<string,unknown>:{};
@@ -74,6 +74,7 @@ async function handleRpc(req:JsonRpcRequest):Promise<JsonRpcResponse>{
     const ciso=typeof args.ciso==="string"?args.ciso:undefined;
     const brandName=typeof args.brandName==="string"?args.brandName:undefined;
     const brandLogo=typeof args.brandLogo==="string"?args.brandLogo:undefined;
+    if(brandLogo!==undefined&&!/^https:\/\/\S+/i.test(brandLogo))return {jsonrpc:"2.0",id,error:{code:-32602,message:"brandLogo must be an https:// URL in MCP mode"}};
     const context=createContext({repoPath:repo,...(questionnaire?{questionnairePath:questionnaire}:{}),sarifPaths:sarif,...(ciso?{cisoPath:ciso}:{}),format:formatArg(typeof args.format==="string"?args.format:undefined),demo:args.demo===true,...(brandName?{brandName}:{}),...(brandLogo?{brandLogo}:{}),certificate:args.certificate===true});
     await parseQuestionnaire(context);await collectRepoEvidence(context);await ingestSarifCiso(context);await matchEvidence(context);await bridgeGaps(context);await exportTrustPacket(context);
     const result={content:[{type:"text",text:context.output}],isError:false};

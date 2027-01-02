@@ -57,6 +57,7 @@ export interface QuestProofContext {
   trustPacketOutput: string;
   manifestHash: string;
   repoCommitSha: string;
+  scannedTreeSha256: string;
   wipeReceipt: string;
   sensitiveBuffers: Uint8Array[];
   tempFiles: string[];
@@ -82,6 +83,7 @@ export function createContext(overrides: Partial<QuestProofContext>): QuestProof
     trustPacketOutput: overrides.trustPacketOutput ?? "",
     manifestHash: overrides.manifestHash ?? "",
     repoCommitSha: overrides.repoCommitSha ?? "non-git-snapshot",
+    scannedTreeSha256: overrides.scannedTreeSha256 ?? "",
     wipeReceipt: overrides.wipeReceipt ?? "",
     sensitiveBuffers: overrides.sensitiveBuffers ?? [],
     tempFiles: overrides.tempFiles ?? []

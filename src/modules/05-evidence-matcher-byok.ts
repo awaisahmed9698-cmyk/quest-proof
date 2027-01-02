@@ -10,11 +10,13 @@ function synthesize(question:string,citations:readonly EvidenceCitation[]):strin
   return `BYOK bounded synthesis: ${question} — citations only: ${citations.map(x=>x.citation).join(", ")}`;
 }
 
+const DOCUMENTATION=/\.(?:md|mdx|txt|rst)$/i;
+
 export async function matchEvidence(context: QuestProofContext): Promise<void> {
   context.filled=[];
   for(const q of context.questions){
     const keywords=q.keywords.map(x=>x.toLowerCase());
-    const repo=context.repoEvidence.filter(e=>keywords.some(k=>e.detail.toLowerCase().includes(k)||e.evidenceType.toLowerCase().includes(k)));
+    const repo=context.repoEvidence.filter(e=>!DOCUMENTATION.test(e.filePath)&&keywords.some(k=>e.detail.toLowerCase().includes(k)||e.evidenceType.toLowerCase().includes(k)));
     const proof=context.proofEvidence.filter(e=>q.requiredRuleIds.some(r=>wildcardMatch(e.ruleId,r))&&e.findingCount===0);
     const citations:EvidenceCitation[]=[
       ...repo.map(e=>({kind:"file" as const,citation:e.citation,detail:e.detail})),

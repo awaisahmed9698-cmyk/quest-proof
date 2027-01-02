@@ -46,7 +46,7 @@ Example:
 
 ## White-Label Certificate
 
-Passing `--certificate` or `--brand-name` generates a clean, single-page printable **White-Label Security & Zero-Exposure Certificate**. `--demo` also generates one. With `--format markdown`, the certificate is Markdown; otherwise it is printable HTML. `--brand-logo` accepts an HTTP(S) URL or a local image path.
+Passing `--certificate` or `--brand-name` generates a clean, single-page printable **White-Label Security & Zero-Exposure Certificate**. `--demo` also generates one. With `--format markdown`, the certificate is Markdown; otherwise it is printable HTML. CLI `--brand-logo` accepts an `https://` URL or a local PNG/JPEG/GIF/WEBP file; MCP `brandLogo` accepts `https://` URLs only.
 
 ```bash
 quest-proof fill --repo . --demo --certificate \
@@ -55,9 +55,28 @@ quest-proof fill --repo . --demo --certificate \
   --format json --out northstar-certificate.html
 ```
 
-The certificate includes the agency/company name and logo, a prominent co-branded **Independently Verified by ZeroTrust (Automated Static, External & Zero-Retention Audit)** badge and footer line, `0 Exposed Passwords/API Keys Confirmed`, `OWASP & MCP Controls Verified`, the SHA-256 Trust Packet manifest hash, the exact scanned repository commit SHA, and the `0x00` zero-retention wipe receipt.
+The certificate includes the agency/company name and logo, a prominent co-branded **Verified via ZeroTrust Automated Audit** badge and footer line, the SHA-256 Trust Packet manifest hash, exact scanned repository HEAD commit SHA, deterministic scanned tree SHA-256, and `0x00` zero-retention wipe receipt. The verified claims are printed only when every control is verified; any `GAP_DETECTED` control renders an explicit action-required warning instead.
 
 Quest-Proof reads the scanned repository's `.git/HEAD` plus loose refs or `packed-refs` using pure Node.js filesystem APIs, with zero shell or `child_process` calls. The exact commit SHA is included in Trust Packet JSON/Markdown and rendered beside the manifest hash and wipe receipt on HTML/Markdown certificates. A non-Git target cleanly records `non-git-snapshot`.
+
+## v0.1.4 Security Guarantees
+
+- Locked 8-module architecture with zero direct cross-module imports.
+- Strict TypeScript, `noUncheckedIndexedAccess`, and zero `any`.
+- Zero external runtime dependencies.
+- Zero `child_process`, shell execution, or shell-based repository inspection.
+- Pure Node.js `.git/HEAD`, loose-ref, `packed-refs`, and worktree gitdir resolution.
+- Exact HEAD commit SHA plus deterministic scanned-tree SHA-256 binding.
+- 2,000-file and 512 KiB-per-file traversal caps.
+- Raw file Buffer tracking and real `0x00` overwrite before wipe receipt computation.
+- Markdown/documentation evidence excluded from code/runtime control satisfaction.
+- Gap-gated certificate claims with explicit action-required warnings.
+- Local self-run CLI never overclaims third-party independence; certificate wording is `Verified via ZeroTrust Automated Audit`.
+- MCP `brandLogo` accepts `https://` URLs only; CLI HTTP URLs are rejected.
+- CLI local logos require valid PNG/JPEG/GIF/WEBP magic bytes.
+- Canonical Trust Packet SHA-256 manifest recomputable from output JSON with `manifestHash` excluded.
+- Real UTC `generatedAt` timestamps.
+- Test suite: 14 test cases / 56 assertions, 100% pass.
 
 ## 3-tool suite integration
 

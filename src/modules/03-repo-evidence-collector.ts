@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { QuestProofContext, RepoEvidence } from "../shared-context.js";
@@ -23,6 +24,8 @@ const PATTERNS:[RegExp,string][]=[
 ];
 
 const SHA=/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
+const MAX_FILES=2000;
+const MAX_FILE_BYTES=512*1024;
 
 async function regularText(file:string):Promise<string|undefined>{
   try{
@@ -94,22 +97,47 @@ async function resolveRepoCommitSha(repoPath:string):Promise<string>{
   }
 }
 
-async function walk(dir:string,root:string,out:RepoEvidence[]):Promise<void>{
+function redactFallbacks(line:string):string{
+  return line
+    .replace(/(\|\||\?\?)\s*"([^"\\]*(?:\\.[^"\\]*)*)"/g,"$1 \"[REDACTED]\"")
+    .replace(/(\|\||\?\?)\s*'([^'\\]*(?:\\.[^'\\]*)*)'/g,"$1 '[REDACTED]'")
+    .replace(/(\|\||\?\?)\s*`([^`\\]*(?:\\.[^`\\]*)*)`/g,"$1 `[REDACTED]`");
+}
+
+function updateHash(hash:ReturnType<typeof createHash>,value:string|Buffer):void{
+  const bytes=typeof value==="string"?Buffer.from(value,"utf8"):value;
+  hash.update(String(bytes.length).padStart(10,"0"));
+  hash.update(bytes);
+}
+
+async function walk(dir:string,root:string,out:RepoEvidence[],hash:ReturnType<typeof createHash>,state:{fileCount:number},context:QuestProofContext):Promise<void>{
   const entries=await readdir(dir,{withFileTypes:true});
   for(const entry of entries){
     if(IGNORED.has(entry.name))continue;
     const full=path.join(dir,entry.name);
-    if(entry.isDirectory()) await walk(full,root,out);
+    if(entry.isDirectory()) await walk(full,root,out,hash,state,context);
     else if(entry.isFile() && entry.name.match(/\.(?:ts|tsx|js|jsx|json|yaml|yml|md|dockerfile)$/i)){
-      const text=await readFile(full,"utf8");
+      if(state.fileCount>=MAX_FILES)throw new Error(`Repo traversal limit exceeded: ${MAX_FILES} files`);
+      state.fileCount++;
+      const stat=await lstat(full);
+      if(stat.isSymbolicLink())continue;
+      if(stat.size>MAX_FILE_BYTES){
+        console.error(`Warning: skipped oversized repo file (>512 KiB): ${path.relative(root,full)}`);
+        continue;
+      }
+      const bytes=await readFile(full);
+      context.sensitiveBuffers.push(bytes);
+      const relative=path.relative(root,full).replaceAll("\\","/");
+      updateHash(hash,relative);
+      updateHash(hash,bytes);
+      const text=bytes.toString("utf8");
       if(entry.name.toLowerCase().endsWith(".json")&&/"schema"\s*:\s*"quest-proof\/trust-packet\/v1"/.test(text))continue;
       const lines=text.split(/\r?\n/);
       for(let i=0;i<lines.length;i++){
         const line=lines[i]??"";
         for(const [pattern,type] of PATTERNS){
           if(pattern.test(line)){
-            const relative=path.relative(root,full).replaceAll("\\","/");
-            out.push({filePath:relative,lineNumber:i+1,evidenceType:type,detail:line.trim(),citation:`${relative}:${i+1}`});
+            out.push({filePath:relative,lineNumber:i+1,evidenceType:type,detail:redactFallbacks(line.trim()),citation:`${relative}:${i+1}`});
           }
         }
       }
@@ -120,5 +148,7 @@ async function walk(dir:string,root:string,out:RepoEvidence[]):Promise<void>{
 export async function collectRepoEvidence(context: QuestProofContext): Promise<void> {
   context.repoEvidence=[];
   context.repoCommitSha=await resolveRepoCommitSha(context.repoPath);
-  await walk(context.repoPath,context.repoPath,context.repoEvidence);
+  const hash=createHash("sha256");
+  await walk(context.repoPath,context.repoPath,context.repoEvidence,hash,{fileCount:0},context);
+  context.scannedTreeSha256=hash.digest("hex");
 }
